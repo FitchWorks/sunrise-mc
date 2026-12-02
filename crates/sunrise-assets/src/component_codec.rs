@@ -692,14 +692,44 @@ fn canonical_painting_variant(value: Value) -> Value {
     }
 }
 
-fn canonical_jukebox_playable(value: Value) -> Value {
-    let Value::Object(mut map) = value else {
-        return value;
-    };
-    if let Some(song) = map.remove("song") {
-        map.insert("song".into(), canonical_holder_with_description(song));
+fn normalize_f32_field(map: &mut Map<String, Value>, key: &str) {
+    if let Some(entry) = map.get_mut(key)
+        && let Some(f) = entry.as_f64()
+        && let Some(n) = serde_json::Number::from_f64(f64::from(f as f32))
+    {
+        *entry = Value::Number(n);
     }
-    Value::Object(map)
+}
+
+fn canonical_sound_event(value: Value) -> Value {
+    match value {
+        Value::String(s) => Value::String(normalize_id(&s).unwrap_or(s)),
+        Value::Object(mut map) => {
+            normalize_id_field(&mut map, "sound_id");
+            normalize_f32_field(&mut map, "range");
+            Value::Object(map)
+        }
+        other => other,
+    }
+}
+
+/// `JukeboxPlayable.CODEC` (`JukeboxSong.CODEC.xmap(...)`): a bare `Holder<JukeboxSong>`
+/// (either a song identifier string or an inline `JukeboxSong` object).
+fn canonical_jukebox_playable(value: Value) -> Value {
+    match value {
+        Value::String(s) => Value::String(normalize_id(&s).unwrap_or(s)),
+        Value::Object(mut map) => {
+            if let Some(sound) = map.remove("sound_event") {
+                map.insert("sound_event".into(), canonical_sound_event(sound));
+            }
+            if let Some(desc) = map.remove("description") {
+                map.insert("description".into(), canonical_text_component(&desc));
+            }
+            normalize_f32_field(&mut map, "length_in_seconds");
+            Value::Object(map)
+        }
+        other => other,
+    }
 }
 
 #[cfg(test)]
@@ -773,6 +803,54 @@ mod tests {
             canonicalize_component_json(
                 "minecraft:entity_data",
                 json!({"id": "minecraft:frog", "variant": "cold"})
+            )
+        );
+    }
+
+    #[test]
+    fn jukebox_playable_normalizes_bare_holder_id_and_inline_song() {
+        assert_eq!(
+            canonicalize_component_json("minecraft:jukebox_playable", json!("13")),
+            canonicalize_component_json("minecraft:jukebox_playable", json!("minecraft:13"))
+        );
+        assert_eq!(
+            canonicalize_component_json(
+                "minecraft:jukebox_playable",
+                json!({
+                    "sound_event": "music_disc.13",
+                    "description": {"text": "C418 - 13"},
+                    "length_in_seconds": 178.1,
+                    "comparator_output": 1
+                })
+            ),
+            canonicalize_component_json(
+                "minecraft:jukebox_playable",
+                json!({
+                    "sound_event": "minecraft:music_disc.13",
+                    "description": "C418 - 13",
+                    "length_in_seconds": f64::from(178.1_f32),
+                    "comparator_output": 1
+                })
+            )
+        );
+        assert_eq!(
+            canonicalize_component_json(
+                "minecraft:jukebox_playable",
+                json!({
+                    "sound_event": {"sound_id": "music_disc.13", "range": 16.1},
+                    "description": {"text": "Custom"},
+                    "length_in_seconds": 10.0,
+                    "comparator_output": 1
+                })
+            ),
+            canonicalize_component_json(
+                "minecraft:jukebox_playable",
+                json!({
+                    "sound_event": {"sound_id": "minecraft:music_disc.13", "range": f64::from(16.1_f32)},
+                    "description": "Custom",
+                    "length_in_seconds": 10.0,
+                    "comparator_output": 1
+                })
             )
         );
     }

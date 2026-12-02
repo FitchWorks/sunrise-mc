@@ -300,6 +300,8 @@ def component_definitions():
         'minecraft:entity_data', [({'id': 'frog', 'variant': 'cold'}, 'diamond')])}
     rows['sunrise:select_painting_variant'] = {'model': select_component(
         'minecraft:painting/variant', [('alban', 'diamond')])}
+    rows['sunrise:select_jukebox_playable'] = {'model': select_component(
+        'minecraft:jukebox_playable', [('13', 'diamond')])}
     return {name: json.dumps(row) for name, row in rows.items()}
 
 
@@ -338,7 +340,8 @@ def definition_cases(rows):
         ('minecraft:written_book', {'minecraft:written_book_content': {
             'title': 'Draft', 'author': 'Bob'}}, 1),
         ('minecraft:frog_spawn_egg', {'minecraft:entity_data': {'id': 'minecraft:frog', 'variant': 'cold'}}, 1),
-        ('minecraft:painting', {'minecraft:painting/variant': 'minecraft:alban'}, 1)]
+        ('minecraft:painting', {'minecraft:painting/variant': 'minecraft:alban'}, 1),
+        ('minecraft:music_disc_13', {'minecraft:jukebox_playable': 'minecraft:13'}, 1)]
     for name in rows:
         for stack_index, (item, components, count) in enumerate(stacks):
             for context in ('gui', 'head', 'firstperson_lefthand', 'ground'):

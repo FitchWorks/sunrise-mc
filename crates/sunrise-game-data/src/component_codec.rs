@@ -237,4 +237,39 @@ mod tests {
             canonicalize_component_json("minecraft:custom_model_data", json!({"floats": [0.1, 1]}))
         );
     }
+
+    #[test]
+    fn jukebox_playable_nbt_matches_bare_id_and_inline_song_pack_json() {
+        assert_eq!(
+            nbt_component_to_json(
+                "minecraft:jukebox_playable",
+                &Tag::String("minecraft:13".into())
+            ),
+            canonicalize_component_json("minecraft:jukebox_playable", json!("13"))
+        );
+
+        let (desc_nbt, _) = parse_snbt(r#"{text:"Custom Song",italic:0b}"#).unwrap();
+        let inline_nbt = Tag::compound([
+            (
+                "sound_event",
+                Tag::compound([
+                    ("sound_id", Tag::String("minecraft:music_disc.13".into())),
+                    ("range", Tag::Float(16.1_f32.to_bits())),
+                ]),
+            ),
+            ("description", desc_nbt),
+            ("length_in_seconds", Tag::Float(178.1_f32.to_bits())),
+            ("comparator_output", Tag::Int(1)),
+        ]);
+        let pack_when = json!({
+            "sound_event": {"sound_id": "music_disc.13", "range": 16.1},
+            "description": {"text": "Custom Song", "italic": false},
+            "length_in_seconds": 178.1,
+            "comparator_output": 1
+        });
+        assert_eq!(
+            nbt_component_to_json("minecraft:jukebox_playable", &inline_nbt),
+            canonicalize_component_json("minecraft:jukebox_playable", pack_when)
+        );
+    }
 }
